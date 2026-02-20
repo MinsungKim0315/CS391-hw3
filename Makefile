@@ -6,7 +6,7 @@ CFLAGS += --ptxas-options=-v
 .PHONY: clean
 
 siggen: siggen.cu
-	nvcc $(CFLAGS) siggen.cu -o vecAdd 2>&1 | tee make.out
+	nvcc $(CFLAGS) $< -o $@ 2>&1 | tee make.out
 
 clean:
 	rm -f siggen make.out

@@ -1,4 +1,4 @@
-# Assignment 1
+# Assignment 3
 
 Now that you have some familiarity with programming in CUDA, we are going to 
 revisit the computation you implemented for the CPU with pthreads in Assignment 1. 
