@@ -142,6 +142,7 @@ int main(int argc, char** argv) {
     cudaEvent_t h2d_start, h2d_end;
     cudaEvent_t kernel_start, kernel_end;
     cudaEvent_t d2h_start, d2h_end;
+    cudaStream_t stream;
 
     CHECK_CUDA(cudaEventCreate(&total_start));
     CHECK_CUDA(cudaEventCreate(&total_end));
@@ -151,29 +152,30 @@ int main(int argc, char** argv) {
     CHECK_CUDA(cudaEventCreate(&kernel_end));
     CHECK_CUDA(cudaEventCreate(&d2h_start));
     CHECK_CUDA(cudaEventCreate(&d2h_end));
+    CHECK_CUDA(cudaStreamCreate(&stream));
 
-    CHECK_CUDA(cudaEventRecord(total_start));
+    CHECK_CUDA(cudaEventRecord(total_start, stream));
 
-    CHECK_CUDA(cudaEventRecord(h2d_start));
-    CHECK_CUDA(cudaMemcpy(d_A, h_A, bytes, cudaMemcpyHostToDevice));
-    CHECK_CUDA(cudaMemcpy(d_B, h_B, bytes, cudaMemcpyHostToDevice));
-    CHECK_CUDA(cudaEventRecord(h2d_end));
+    CHECK_CUDA(cudaEventRecord(h2d_start, stream));
+    CHECK_CUDA(cudaMemcpyAsync(d_A, h_A, bytes, cudaMemcpyHostToDevice, stream));
+    CHECK_CUDA(cudaMemcpyAsync(d_B, h_B, bytes, cudaMemcpyHostToDevice, stream));
+    CHECK_CUDA(cudaEventRecord(h2d_end, stream));
 
-    dim3 block(64, 4);
+    dim3 block(32, 8);
     dim3 grid(
         static_cast<unsigned int>((cols + block.x - 1) / block.x),
         static_cast<unsigned int>((rows + block.y - 1) / block.y));
 
-    CHECK_CUDA(cudaEventRecord(kernel_start));
-    f_siggen<<<grid, block>>>(d_A, d_B, d_C, rows, cols);
+    CHECK_CUDA(cudaEventRecord(kernel_start, stream));
+    f_siggen<<<grid, block, 0, stream>>>(d_A, d_B, d_C, rows, cols);
     CHECK_CUDA(cudaGetLastError());
-    CHECK_CUDA(cudaEventRecord(kernel_end));
+    CHECK_CUDA(cudaEventRecord(kernel_end, stream));
 
-    CHECK_CUDA(cudaEventRecord(d2h_start));
-    CHECK_CUDA(cudaMemcpy(h_dC, d_C, bytes, cudaMemcpyDeviceToHost));
-    CHECK_CUDA(cudaEventRecord(d2h_end));
+    CHECK_CUDA(cudaEventRecord(d2h_start, stream));
+    CHECK_CUDA(cudaMemcpyAsync(h_dC, d_C, bytes, cudaMemcpyDeviceToHost, stream));
+    CHECK_CUDA(cudaEventRecord(d2h_end, stream));
 
-    CHECK_CUDA(cudaEventRecord(total_end));
+    CHECK_CUDA(cudaEventRecord(total_end, stream));
     CHECK_CUDA(cudaEventSynchronize(total_end));
 
     float total_ms = 0.0f;
@@ -211,6 +213,7 @@ int main(int argc, char** argv) {
                 CHECK_CUDA(cudaEventDestroy(kernel_end));
                 CHECK_CUDA(cudaEventDestroy(d2h_start));
                 CHECK_CUDA(cudaEventDestroy(d2h_end));
+                CHECK_CUDA(cudaStreamDestroy(stream));
                 CHECK_CUDA(cudaFree(d_A));
                 CHECK_CUDA(cudaFree(d_B));
                 CHECK_CUDA(cudaFree(d_C));
@@ -243,6 +246,7 @@ int main(int argc, char** argv) {
     CHECK_CUDA(cudaEventDestroy(kernel_end));
     CHECK_CUDA(cudaEventDestroy(d2h_start));
     CHECK_CUDA(cudaEventDestroy(d2h_end));
+    CHECK_CUDA(cudaStreamDestroy(stream));
 
     CHECK_CUDA(cudaFree(d_A));
     CHECK_CUDA(cudaFree(d_B));
