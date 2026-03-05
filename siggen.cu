@@ -159,7 +159,7 @@ int main(int argc, char** argv) {
     CHECK_CUDA(cudaMemcpy(d_B, h_B, bytes, cudaMemcpyHostToDevice));
     CHECK_CUDA(cudaEventRecord(h2d_end));
 
-    dim3 block(128, 2);
+    dim3 block(256, 1);
     dim3 grid(
         static_cast<unsigned int>((cols + block.x - 1) / block.x),
         static_cast<unsigned int>((rows + block.y - 1) / block.y));
