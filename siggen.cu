@@ -101,16 +101,25 @@ int main(int argc, char** argv) {
     }
     const std::size_t bytes = total_elems * sizeof(float);
 
-    float* h_A = static_cast<float*>(std::malloc(bytes));
-    float* h_B = static_cast<float*>(std::malloc(bytes));
-    float* h_dC = static_cast<float*>(std::malloc(bytes));
-    // float* h_hC = static_cast<float*>(std::malloc(bytes));
-    if (!h_A || !h_B || !h_dC /* || !h_hC */) {
-        std::free(h_A);
-        std::free(h_B);
-        std::free(h_dC);
-        // std::free(h_hC);
-        print_error_and_exit("host memory allocation failed");
+    float* h_A = nullptr;
+    float* h_B = nullptr;
+    float* h_dC = nullptr;
+    // float* h_hC = nullptr;
+    cudaError_t host_alloc_err = cudaSuccess;
+    host_alloc_err = cudaMallocHost(&h_A, bytes);
+    if (host_alloc_err != cudaSuccess) {
+        print_cuda_error_and_exit("cudaMallocHost(h_A)", host_alloc_err);
+    }
+    host_alloc_err = cudaMallocHost(&h_B, bytes);
+    if (host_alloc_err != cudaSuccess) {
+        CHECK_CUDA(cudaFreeHost(h_A));
+        print_cuda_error_and_exit("cudaMallocHost(h_B)", host_alloc_err);
+    }
+    host_alloc_err = cudaMallocHost(&h_dC, bytes);
+    if (host_alloc_err != cudaSuccess) {
+        CHECK_CUDA(cudaFreeHost(h_A));
+        CHECK_CUDA(cudaFreeHost(h_B));
+        print_cuda_error_and_exit("cudaMallocHost(h_dC)", host_alloc_err);
     }
 
     for (int i = 0; i < rows; ++i) {
@@ -205,10 +214,10 @@ int main(int argc, char** argv) {
                 CHECK_CUDA(cudaFree(d_A));
                 CHECK_CUDA(cudaFree(d_B));
                 CHECK_CUDA(cudaFree(d_C));
-                std::free(h_A);
-                std::free(h_B);
-                std::free(h_dC);
-                // std::free(h_hC);
+                CHECK_CUDA(cudaFreeHost(h_A));
+                CHECK_CUDA(cudaFreeHost(h_B));
+                CHECK_CUDA(cudaFreeHost(h_dC));
+                // CHECK_CUDA(cudaFreeHost(h_hC));
                 return EXIT_FAILURE;
             }
         }
@@ -239,9 +248,9 @@ int main(int argc, char** argv) {
     CHECK_CUDA(cudaFree(d_B));
     CHECK_CUDA(cudaFree(d_C));
 
-    std::free(h_A);
-    std::free(h_B);
-    std::free(h_dC);
-    // std::free(h_hC);
+    CHECK_CUDA(cudaFreeHost(h_A));
+    CHECK_CUDA(cudaFreeHost(h_B));
+    CHECK_CUDA(cudaFreeHost(h_dC));
+    // CHECK_CUDA(cudaFreeHost(h_hC));
     return EXIT_SUCCESS;
 }
