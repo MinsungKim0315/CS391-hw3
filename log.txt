@@ -2,6 +2,7 @@ commit ac6f18de5fd97fb9f0fb628240877e6c0aa72b5d
 16384 16384 0.847998 0.464961 0.018615 0.364412 -72.750000
 32768 8192 0.848512 0.465785 0.018599 0.364117 -72.750000
 30 8947850 0.856911 0.465092 0.019344 0.372463 -72.750000
+no optimization
 baseline code
 
 commit b33c4c632ad09d1ed3bfcc311eb4c1c8428dcbfd
@@ -16,41 +17,37 @@ commit c9529ab86616328e765723d8d792e361a72dfeae
 32768 8192 0.275481 0.174285 0.019417 0.081770 -72.750000
 30 8947850 0.276537 0.174323 0.020430 0.081773 -72.750000
 tests different CUDA thread-block shapes to find the launch configuration.
-the shape of the baseline case was (32, 8).
-First, test (16, 16)
+the shape of the baseline case was (32, 8). First, test (16, 16), not much change
 
 commit e79c3d4f982a229bcd73025cbcf7ff23d9cc5571
 16384 16384 0.274762 0.174309 0.018726 0.081716 -72.750000
 32768 8192 0.274428 0.174253 0.018375 0.081789 -72.750000
-30 8947850 0.275889 0.174257 0.019912 0.081711 -72.750000
-Second, test (64, 4)
+30 8947850 0.275889 0.174257 0.019912 0.081711 -72.750000 
+Second, test (64, 4), not much change
 
 commit 7c3defe8d71f6e940fc3c733036402a72fdfacf6
 16384 16384 0.274452 0.174322 0.018419 0.081700 -72.750000
 32768 8192 0.274283 0.174324 0.018244 0.081702 -72.750000
 30 8947850 0.276276 0.174267 0.020280 0.081719 -72.750000
-Third, test (128, 2)
+Third, test (128, 2), not much change
 
 commit 7c3defe8d71f6e940fc3c733036402a72fdfacf6
 16384 16384 0.274633 0.174263 0.018657 0.081703 -72.750000
 32768 8192 0.274158 0.174318 0.018124 0.081706 -72.750000
 30 8947850 0.277760 0.174270 0.021765 0.081714 -72.750000
-Last, test (256,1)
-turned out that modifying the block shape does not improve performance.
-revert back to (32, 8)
+Last, test (256,1), not much change
+turned out that modifying the block shape does not improve performance so revert back to (32, 8)
 
 commit c215b4785d91015982569d1ee9b02f7d8785a208
 16384 16384 0.260631 0.174271 0.004655 0.081695 -72.750000
 32768 8192 0.260558 0.174228 0.004618 0.081701 -72.750000
 30 8947850 0.261404 0.174224 0.005475 0.081694 -72.750000
-launched kernel on dedicated CUDA stream with cudaMemcpyAsync, 
-reducing synchronization overhead
-got significant speed up one the kernel time.
+launched kernel on dedicated CUDA stream with cudaMemcpyAsync, reducing synchronization overhead
+got significant speed up on the kernel time.
 
-commit
+commit 22fd048aedf6206e5a892aeb9a762d2ee9183173
 16384 16384 0.262672 0.174282 0.006622 0.081757 -72.750000
 32768 8192 0.262482 0.174273 0.006504 0.081694 -72.750000
 30 8947850 0.263504 0.174273 0.007460 0.081761 -72.750000
-use shared-memory tiling so  each block cooperatively loads A and B once, 
-then reuses it for multiple C computations instead of repeatedly reading global memory. 
-turned out that it made it slower
+use shared-memory tiling so  each block cooperatively loads A and B once, then reuses it for multiple C computations instead of repeatedly reading global memory. 
+turned out that this is slower so revert

@@ -21,87 +21,37 @@ inline float host_at(const float* mat, int x, int y, int rows, int cols) {
 }
 
 __global__ void f_siggen(const float* A, const float* B, float* C, int rows, int cols) {
-    const int tx = static_cast<int>(threadIdx.x);
-    const int ty = static_cast<int>(threadIdx.y);
-    const int bdx = static_cast<int>(blockDim.x);
-    const int bdy = static_cast<int>(blockDim.y);
+    const int y = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+    const int x = static_cast<int>(blockIdx.y * blockDim.y + threadIdx.y);
 
-    const int block_y0 = static_cast<int>(blockIdx.x * blockDim.x);
-    const int block_x0 = static_cast<int>(blockIdx.y * blockDim.y);
-    const int y = block_y0 + tx;
-    const int x = block_x0 + ty;
-    const bool in = (x < rows && y < cols);
-
-    extern __shared__ float shmem[];
-    float* shA = shmem;  // (bdy + 2) x bdx
-    float* shB = shA + static_cast<std::size_t>(bdy + 2) * static_cast<std::size_t>(bdx);  // bdy x (bdx + 2)
-
-    // A center tile.
-    if (in) {
-        const std::size_t idx =
-            static_cast<std::size_t>(x) * static_cast<std::size_t>(cols) + static_cast<std::size_t>(y);
-        shA[static_cast<std::size_t>(ty + 1) * static_cast<std::size_t>(bdx) + static_cast<std::size_t>(tx)] = A[idx];
-    } else {
-        shA[static_cast<std::size_t>(ty + 1) * static_cast<std::size_t>(bdx) + static_cast<std::size_t>(tx)] = 0.0f;
-    }
-
-    // A halo rows (x-1 and x+1).
-    if (ty == 0) {
-        const int gx = block_x0 - 1;
-        const int gy = block_y0 + tx;
-        float v = 0.0f;
-        if (gx >= 0 && gy < cols) {
-            v = A[static_cast<std::size_t>(gx) * static_cast<std::size_t>(cols) + static_cast<std::size_t>(gy)];
-        }
-        shA[static_cast<std::size_t>(tx)] = v;
-    }
-    if (ty == bdy - 1) {
-        const int gx = block_x0 + bdy;
-        const int gy = block_y0 + tx;
-        float v = 0.0f;
-        if (gx < rows && gy < cols) {
-            v = A[static_cast<std::size_t>(gx) * static_cast<std::size_t>(cols) + static_cast<std::size_t>(gy)];
-        }
-        shA[static_cast<std::size_t>(bdy + 1) * static_cast<std::size_t>(bdx) + static_cast<std::size_t>(tx)] = v;
-    }
-
-    // B center tile.
-    if (in) {
-        const std::size_t idx =
-            static_cast<std::size_t>(x) * static_cast<std::size_t>(cols) + static_cast<std::size_t>(y);
-        shB[static_cast<std::size_t>(ty) * static_cast<std::size_t>(bdx + 2) + static_cast<std::size_t>(tx + 2)] = B[idx];
-    } else {
-        shB[static_cast<std::size_t>(ty) * static_cast<std::size_t>(bdx + 2) + static_cast<std::size_t>(tx + 2)] = 0.0f;
-    }
-
-    // B halo columns (y-2 and y-1).
-    if (tx < 2) {
-        const int gy = block_y0 + tx - 2;
-        const int gx = block_x0 + ty;
-        float v = 0.0f;
-        if (gx < rows && gy >= 0 && gy < cols) {
-            v = B[static_cast<std::size_t>(gx) * static_cast<std::size_t>(cols) + static_cast<std::size_t>(gy)];
-        }
-        shB[static_cast<std::size_t>(ty) * static_cast<std::size_t>(bdx + 2) + static_cast<std::size_t>(tx)] = v;
-    }
-
-    __syncthreads();
-
-    if (!in) {
+    if (x >= rows || y >= cols) {
         return;
     }
 
-    const float a_xm1 = shA[static_cast<std::size_t>(ty) * static_cast<std::size_t>(bdx) + static_cast<std::size_t>(tx)];
-    const float a_x = shA[static_cast<std::size_t>(ty + 1) * static_cast<std::size_t>(bdx) + static_cast<std::size_t>(tx)];
-    const float a_xp1 = shA[static_cast<std::size_t>(ty + 2) * static_cast<std::size_t>(bdx) + static_cast<std::size_t>(tx)];
-
-    const float b_ym2 = shB[static_cast<std::size_t>(ty) * static_cast<std::size_t>(bdx + 2) + static_cast<std::size_t>(tx)];
-    const float b_ym1 = shB[static_cast<std::size_t>(ty) * static_cast<std::size_t>(bdx + 2) + static_cast<std::size_t>(tx + 1)];
-    const float b_y = shB[static_cast<std::size_t>(ty) * static_cast<std::size_t>(bdx + 2) + static_cast<std::size_t>(tx + 2)];
-
-    const std::size_t out_idx =
+    const std::size_t idx =
         static_cast<std::size_t>(x) * static_cast<std::size_t>(cols) + static_cast<std::size_t>(y);
-    C[out_idx] = a_xm1 + a_x + a_xp1 - b_ym2 - b_ym1 - b_y;
+
+    float a_xm1 = 0.0f;
+    float a_x = A[idx];
+    float a_xp1 = 0.0f;
+    if (x > 0) {
+        a_xm1 = A[idx - static_cast<std::size_t>(cols)];
+    }
+    if (x + 1 < rows) {
+        a_xp1 = A[idx + static_cast<std::size_t>(cols)];
+    }
+
+    float b_ym2 = 0.0f;
+    float b_ym1 = 0.0f;
+    float b_y = B[idx];
+    if (y > 1) {
+        b_ym2 = B[idx - 2];
+    }
+    if (y > 0) {
+        b_ym1 = B[idx - 1];
+    }
+
+    C[idx] = a_xm1 + a_x + a_xp1 - b_ym2 - b_ym1 - b_y;
 }
 
 void print_error_and_exit(const char* msg) {
@@ -215,12 +165,9 @@ int main(int argc, char** argv) {
     dim3 grid(
         static_cast<unsigned int>((cols + block.x - 1) / block.x),
         static_cast<unsigned int>((rows + block.y - 1) / block.y));
-    const std::size_t shared_bytes =
-        (((static_cast<std::size_t>(block.y) + 2) * static_cast<std::size_t>(block.x)) +
-         (static_cast<std::size_t>(block.y) * (static_cast<std::size_t>(block.x) + 2))) * sizeof(float);
 
     CHECK_CUDA(cudaEventRecord(kernel_start, stream));
-    f_siggen<<<grid, block, shared_bytes, stream>>>(d_A, d_B, d_C, rows, cols);
+    f_siggen<<<grid, block, 0, stream>>>(d_A, d_B, d_C, rows, cols);
     CHECK_CUDA(cudaGetLastError());
     CHECK_CUDA(cudaEventRecord(kernel_end, stream));
 
