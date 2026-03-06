@@ -39,10 +39,18 @@ Last, test (256,1)
 turned out that modifying the block shape does not improve performance.
 revert back to (32, 8)
 
-commit
+commit c215b4785d91015982569d1ee9b02f7d8785a208
 16384 16384 0.260631 0.174271 0.004655 0.081695 -72.750000
 32768 8192 0.260558 0.174228 0.004618 0.081701 -72.750000
 30 8947850 0.261404 0.174224 0.005475 0.081694 -72.750000
 launched kernel on dedicated CUDA stream with cudaMemcpyAsync, 
 reducing synchronization overhead
 got significant speed up one the kernel time.
+
+commit
+16384 16384 0.262672 0.174282 0.006622 0.081757 -72.750000
+32768 8192 0.262482 0.174273 0.006504 0.081694 -72.750000
+30 8947850 0.263504 0.174273 0.007460 0.081761 -72.750000
+use shared-memory tiling so  each block cooperatively loads A and B once, 
+then reuses it for multiple C computations instead of repeatedly reading global memory. 
+turned out that it made it slower
